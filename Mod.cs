@@ -19,9 +19,9 @@ namespace FocusedWork
     {
         private static void Postfix(ChoreConsumer __instance, ChoreType chore_type, ref bool __result)
         {
-            if (!__result || chore_type == null || __instance.GetComponent<MinionIdentity>() == null) return;
-            var types = Db.Get().ChoreTypes;
-            if (chore_type == types.Disinfect || chore_type == types.Relax || chore_type == types.RelaxingArt)
+            if (!__result || chore_type == null || __instance.consumerState == null ||
+                object.ReferenceEquals(__instance.consumerState.resume, null)) return;
+            if (chore_type.Id == "Disinfect" || chore_type.Id == "Relax" || chore_type.Id == "RelaxingArt")
                 __result = false;
         }
     }
@@ -32,25 +32,31 @@ namespace FocusedWork
         private static void Postfix(MinionModifiers __instance)
         {
             if (__instance.GetComponent<MinionIdentity>() == null) return;
-            Effects effects = __instance.GetComponent<Effects>();
-            if (effects != null)
-            {
-                effects.Remove(SteppedInMonitor.WET_FEET_EFFECT_NAME);
-                effects.Remove(SteppedInMonitor.SOAK_EFFECT_NAME);
-            }
             if (__instance.GetAmounts().Get("Bladder") != null)
                 __instance.gameObject.AddOrGet<BladderAdjustment>();
         }
     }
 
-    [HarmonyPatch(typeof(SteppedInMonitor.Instance), nameof(SteppedInMonitor.Instance.IsEffectAllowed))]
-    internal static class WetEffectPatch
+    [HarmonyPatch(typeof(Effects), "OnSpawn")]
+    internal static class EffectImmunityPatch
     {
-        private static void Postfix(SteppedInMonitor.Instance __instance, string effectName, ref bool __result)
+        private static void Prefix(Effects __instance)
         {
-            if (__result && (effectName == SteppedInMonitor.WET_FEET_EFFECT_NAME || effectName == SteppedInMonitor.SOAK_EFFECT_NAME)
-                && __instance.GetComponent<MinionIdentity>() != null)
-                __result = false;
+            if (__instance.GetComponent<MinionIdentity>() == null) return;
+            foreach (string id in new[] { SteppedInMonitor.WET_FEET_EFFECT_NAME, SteppedInMonitor.SOAK_EFFECT_NAME, "ContaminatedLungs" })
+            {
+                if (Db.Get().effects.Exists(id))
+                    __instance.AddImmunity(Db.Get().effects.Get(id), "FocusedWork", false);
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(CoughMonitor), "OnBreatheDirtyAir")]
+    internal static class DirtyAirCoughPatch
+    {
+        private static bool Prefix(CoughMonitor.Instance smi)
+        {
+            return smi.GetComponent<MinionIdentity>() == null;
         }
     }
 
