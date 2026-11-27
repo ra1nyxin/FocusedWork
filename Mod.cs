@@ -31,8 +31,26 @@ namespace FocusedWork
     {
         private static void Postfix(MinionModifiers __instance)
         {
-            if (__instance.GetComponent<MinionIdentity>() != null && __instance.GetAmounts().Get("Bladder") != null)
+            if (__instance.GetComponent<MinionIdentity>() == null) return;
+            Effects effects = __instance.GetComponent<Effects>();
+            if (effects != null)
+            {
+                effects.Remove(SteppedInMonitor.WET_FEET_EFFECT_NAME);
+                effects.Remove(SteppedInMonitor.SOAK_EFFECT_NAME);
+            }
+            if (__instance.GetAmounts().Get("Bladder") != null)
                 __instance.gameObject.AddOrGet<BladderAdjustment>();
+        }
+    }
+
+    [HarmonyPatch(typeof(SteppedInMonitor.Instance), nameof(SteppedInMonitor.Instance.IsEffectAllowed))]
+    internal static class WetEffectPatch
+    {
+        private static void Postfix(SteppedInMonitor.Instance __instance, string effectName, ref bool __result)
+        {
+            if (__result && (effectName == SteppedInMonitor.WET_FEET_EFFECT_NAME || effectName == SteppedInMonitor.SOAK_EFFECT_NAME)
+                && __instance.GetComponent<MinionIdentity>() != null)
+                __result = false;
         }
     }
 
