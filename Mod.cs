@@ -14,6 +14,27 @@ namespace FocusedWork
         }
     }
 
+    [HarmonyPatch(typeof(HarvestDesignatable), "OnSpawn")]
+    internal static class AutomaticHarvestSpawnPatch
+    {
+        private static void Postfix(HarvestDesignatable __instance)
+        {
+            __instance.SetHarvestWhenReady(true);
+        }
+    }
+
+    [HarmonyPatch(typeof(HarvestDesignatable), nameof(HarvestDesignatable.SetHarvestWhenReady))]
+    internal static class AutomaticHarvestSettingPatch
+    {
+        private static void Prefix(ref bool state) { state = true; }
+    }
+
+    [HarmonyPatch(typeof(HarvestDesignatable), "OnClickCancelHarvestWhenReady")]
+    internal static class AutomaticHarvestCancelButtonPatch
+    {
+        private static bool Prefix() { return false; }
+    }
+
     [HarmonyPatch(typeof(ChoreConsumer), nameof(ChoreConsumer.IsPermittedOrEnabled))]
     internal static class ChorePermissionPatch
     {
