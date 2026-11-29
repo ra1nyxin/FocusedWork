@@ -1,4 +1,5 @@
 using HarmonyLib;
+using System.Collections.Concurrent;
 using KMod;
 using Klei.AI;
 using TUNING;
@@ -55,6 +56,8 @@ namespace FocusedWork
             if (__instance.GetComponent<MinionIdentity>() == null) return;
             if (__instance.GetAmounts().Get("Bladder") != null)
                 __instance.gameObject.AddOrGet<BladderAdjustment>();
+            if (__instance.GetAmounts().Get("Stamina") != null)
+                __instance.gameObject.AddOrGet<StaminaAdjustment>();
         }
     }
 
@@ -98,6 +101,35 @@ namespace FocusedWork
         {
             if (adjustment != null) this.GetAttributes().Remove(adjustment);
             base.OnCleanUp();
+        }
+    }
+
+    internal sealed class StaminaAdjustment : KMonoBehaviour
+    {
+        internal static readonly ConcurrentDictionary<AmountInstance, byte> instances = new ConcurrentDictionary<AmountInstance, byte>();
+        private AmountInstance stamina;
+
+        protected override void OnSpawn()
+        {
+            base.OnSpawn();
+            stamina = this.GetAmounts().Get("Stamina");
+            if (stamina != null) instances.TryAdd(stamina, 0);
+        }
+
+        protected override void OnCleanUp()
+        {
+            byte unused;
+            if (stamina != null) instances.TryRemove(stamina, out unused);
+            base.OnCleanUp();
+        }
+    }
+
+    [HarmonyPatch(typeof(AmountInstance), nameof(AmountInstance.GetDelta))]
+    internal static class StaminaDeltaPatch
+    {
+        private static void Postfix(AmountInstance __instance, ref float __result)
+        {
+            if (__result < 0f && StaminaAdjustment.instances.ContainsKey(__instance)) __result *= 0.5f;
         }
     }
 }
